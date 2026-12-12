@@ -1,0 +1,13 @@
+# Install the appropriate PyTorch 2.8.0 build for your accelerator first.
+torch==2.8.0
+transformers==4.55.4
+tokenizers==0.21.4
+datasets==3.6.0
+safetensors==0.6.2
+accelerate==1.10.1
+wandb==0.21.1
+loguru==0.7.2
+tqdm==4.67.1
+numpy==1.26.4
+matplotlib==3.10.5
+pillow==11.3.0

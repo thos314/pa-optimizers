@@ -1,0 +1,199 @@
+{
+  "format": "pa-source-extraction-v1",
+  "source_roots": {
+    "experiment_snapshot": "/home/zhaohanzhen/qwen25_pullback_20261007/qwen25_0p5b_training_bundle_20261007/original_project/code",
+    "llama_experiments": "/home/zhaohanzhen/pa_adam-main"
+  },
+  "policy": "Selected modules copied whole. Only unrelated trainer hooks, CLI options and optimizer dispatch branches removed.",
+  "files": [
+    {
+      "path": "torchrun_main_DDP.py",
+      "source": "experiment_snapshot/torchrun_main_DDP.py",
+      "source_sha256": "c76f7baab5d695fbaa53ada43f27211f806953b84533b1897aaa3c78814223f8",
+      "release_sha256": "906c0dcb95b8d0d48da4d1d20a8bcce316ead9d6de45f337100c178c83c5a94e",
+      "byte_identical": false
+    },
+    {
+      "path": "hf_mirror_patch.py",
+      "source": "experiment_snapshot/hf_mirror_patch.py",
+      "source_sha256": "3ba1674dd02b36e0a95ac6218d0f4a0f269dd302cc6d41867392e6f0bf372e78",
+      "release_sha256": "3ba1674dd02b36e0a95ac6218d0f4a0f269dd302cc6d41867392e6f0bf372e78",
+      "byte_identical": true
+    },
+    {
+      "path": "scripts/c4_snapshot.py",
+      "source": "experiment_snapshot/scripts/c4_snapshot.py",
+      "source_sha256": "b6f0838cbf146435dddad6a9a0bd015d9726504a2027f4396b398f66bbdc9621",
+      "release_sha256": "b6f0838cbf146435dddad6a9a0bd015d9726504a2027f4396b398f66bbdc9621",
+      "byte_identical": true
+    },
+    {
+      "path": "mem_eff_pt/__init__.py",
+      "source": "experiment_snapshot/mem_eff_pt/__init__.py",
+      "source_sha256": "1e8146ee2b361f66790258d757b85e2d7cf43a115b1a589770761ad6e36af43e",
+      "release_sha256": "1e8146ee2b361f66790258d757b85e2d7cf43a115b1a589770761ad6e36af43e",
+      "byte_identical": true
+    },
+    {
+      "path": "mem_eff_pt/utils/__init__.py",
+      "source": "experiment_snapshot/mem_eff_pt/utils/__init__.py",
+      "source_sha256": "1e8146ee2b361f66790258d757b85e2d7cf43a115b1a589770761ad6e36af43e",
+      "release_sha256": "1e8146ee2b361f66790258d757b85e2d7cf43a115b1a589770761ad6e36af43e",
+      "byte_identical": true
+    },
+    {
+      "path": "mem_eff_pt/utils/args.py",
+      "source": "experiment_snapshot/mem_eff_pt/utils/args.py",
+      "source_sha256": "087733786d2bcbe6ff199266ba197ef3d2c43d74d176f7e15ee556a84532e74b",
+      "release_sha256": "66b4befb81c1b2b6f5567a1d6ad343d7ccf2629dd0779416434307bf4c286bce",
+      "byte_identical": false
+    },
+    {
+      "path": "mem_eff_pt/utils/train_utils.py",
+      "source": "experiment_snapshot/mem_eff_pt/utils/train_utils.py",
+      "source_sha256": "2ab796816fbfd56aafd7b66b56af867e7e575c6aed4757a74d08306c73c86418",
+      "release_sha256": "01a7ec2be3d0e5e3f285c5acb0fd514a1347c972d56a1029b2aa801dacfa8c65",
+      "byte_identical": false
+    },
+    {
+      "path": "experiments/qwen25/train_qwen25.py",
+      "source": "experiment_snapshot/experiments/qwen25/train_qwen25.py",
+      "source_sha256": "adffb339c985a03d35965e5818b716694c07eb3fe52282b24297a45f9fcfc916",
+      "release_sha256": "adffb339c985a03d35965e5818b716694c07eb3fe52282b24297a45f9fcfc916",
+      "byte_identical": true
+    },
+    {
+      "path": "experiments/qwen25/configs/qwen2_5_0_5b_base.json",
+      "source": "experiment_snapshot/experiments/qwen25/configs/qwen2_5_0_5b_base.json",
+      "source_sha256": "a7a8511f8b8a73697d979349568585d36c897011c327e893285b40b436d9b006",
+      "release_sha256": "a7a8511f8b8a73697d979349568585d36c897011c327e893285b40b436d9b006",
+      "byte_identical": true
+    },
+    {
+      "path": "mem_eff_pt/eff_pretraining/__init__.py",
+      "source": "experiment_snapshot/mem_eff_pt/eff_pretraining/__init__.py",
+      "source_sha256": "a7caee9c494aa812c8731379d808801b21fe6f99c1cd5159d88b2b5669ac4802",
+      "release_sha256": "a7caee9c494aa812c8731379d808801b21fe6f99c1cd5159d88b2b5669ac4802",
+      "byte_identical": true
+    },
+    {
+      "path": "mem_eff_pt/eff_pretraining/args_utils.py",
+      "source": "experiment_snapshot/mem_eff_pt/eff_pretraining/args_utils.py",
+      "source_sha256": "7e38a3427073458ba31cc0f32ac8c4c0eb676f5fcb185cc9f1c97a8e66868d22",
+      "release_sha256": "7e38a3427073458ba31cc0f32ac8c4c0eb676f5fcb185cc9f1c97a8e66868d22",
+      "byte_identical": true
+    },
+    {
+      "path": "mem_eff_pt/eff_pretraining/c4_data.py",
+      "source": "experiment_snapshot/mem_eff_pt/eff_pretraining/c4_data.py",
+      "source_sha256": "d5001c969a98a3d4ba2c32cd2f026f0704eab62efbfebbe193b4e0cbd9626cdc",
+      "release_sha256": "d5001c969a98a3d4ba2c32cd2f026f0704eab62efbfebbe193b4e0cbd9626cdc",
+      "byte_identical": true
+    },
+    {
+      "path": "mem_eff_pt/eff_pretraining/dataloader.py",
+      "source": "experiment_snapshot/mem_eff_pt/eff_pretraining/dataloader.py",
+      "source_sha256": "b4bf778385c50fdc54220d45e31309e221d38919eb6860e5a3f70536535e65fa",
+      "release_sha256": "b4bf778385c50fdc54220d45e31309e221d38919eb6860e5a3f70536535e65fa",
+      "byte_identical": true
+    },
+    {
+      "path": "mem_eff_pt/eff_pretraining/dataloader_v2.py",
+      "source": "experiment_snapshot/mem_eff_pt/eff_pretraining/dataloader_v2.py",
+      "source_sha256": "73c5c6c6826eba14e636f15dcf25d40f40a51ec0ef768a0c2224d478c9454f82",
+      "release_sha256": "73c5c6c6826eba14e636f15dcf25d40f40a51ec0ef768a0c2224d478c9454f82",
+      "byte_identical": true
+    },
+    {
+      "path": "mem_eff_pt/eff_pretraining/modeling_llama.py",
+      "source": "experiment_snapshot/mem_eff_pt/eff_pretraining/modeling_llama.py",
+      "source_sha256": "d218cc63b63ccd4a88b2d81645d46372602edd0f8c458c1c385efae181fd2d9c",
+      "release_sha256": "d218cc63b63ccd4a88b2d81645d46372602edd0f8c458c1c385efae181fd2d9c",
+      "byte_identical": true
+    },
+    {
+      "path": "mem_eff_pt/eff_pretraining/rope_utils.py",
+      "source": "experiment_snapshot/mem_eff_pt/eff_pretraining/rope_utils.py",
+      "source_sha256": "81e448ac0a0812f8eee5a26f321e3766361db01c195cbb2cee240d0186b7d0ef",
+      "release_sha256": "81e448ac0a0812f8eee5a26f321e3766361db01c195cbb2cee240d0186b7d0ef",
+      "byte_identical": true
+    },
+    {
+      "path": "mem_eff_pt/eff_pretraining/training_utils.py",
+      "source": "experiment_snapshot/mem_eff_pt/eff_pretraining/training_utils.py",
+      "source_sha256": "9b93af648afd6bf0d99cdc39339dcac957418267400e212149356204c954cba3",
+      "release_sha256": "9b93af648afd6bf0d99cdc39339dcac957418267400e212149356204c954cba3",
+      "byte_identical": true
+    },
+    {
+      "path": "mem_eff_pt/pt_scale/__init__.py",
+      "source": "experiment_snapshot/mem_eff_pt/pt_scale/__init__.py",
+      "source_sha256": "58f6a8935a54ea3ed13cee2f2deaa28e4a9465d90048ba1c06d8f1b726d2284a",
+      "release_sha256": "58f6a8935a54ea3ed13cee2f2deaa28e4a9465d90048ba1c06d8f1b726d2284a",
+      "byte_identical": true
+    },
+    {
+      "path": "mem_eff_pt/pt_scale/my_adam_optimizer.py",
+      "source": "experiment_snapshot/mem_eff_pt/pt_scale/my_adam_optimizer.py",
+      "source_sha256": "9e90fa975d110dc9d8efa42d531106d41d978d300dcc59695525044c34c2e095",
+      "release_sha256": "9e90fa975d110dc9d8efa42d531106d41d978d300dcc59695525044c34c2e095",
+      "byte_identical": true
+    },
+    {
+      "path": "mem_eff_pt/pt_scale/muon_optimizer.py",
+      "source": "experiment_snapshot/mem_eff_pt/pt_scale/muon_optimizer.py",
+      "source_sha256": "b9531ef48f4ecba113eb7a962b653c062bd2dff5b1fdb8025c991baffec19db8",
+      "release_sha256": "b9531ef48f4ecba113eb7a962b653c062bd2dff5b1fdb8025c991baffec19db8",
+      "byte_identical": true
+    },
+    {
+      "path": "mem_eff_pt/pt_scale/pa_muon_optimizer.py",
+      "source": "experiment_snapshot/mem_eff_pt/pt_scale/pa_muon_optimizer.py",
+      "source_sha256": "7bbca6568c79391b7c7d97532476604f1a4c106fab574f2f3a393d3a78ba6b60",
+      "release_sha256": "7bbca6568c79391b7c7d97532476604f1a4c106fab574f2f3a393d3a78ba6b60",
+      "byte_identical": true
+    },
+    {
+      "path": "mem_eff_pt/pt_scale/pa_frequency_profile.py",
+      "source": "experiment_snapshot/mem_eff_pt/pt_scale/pa_frequency_profile.py",
+      "source_sha256": "c35031582d6dd52a288911e89e8626fba48124cb9dd436bbac43c0192183b184",
+      "release_sha256": "c35031582d6dd52a288911e89e8626fba48124cb9dd436bbac43c0192183b184",
+      "byte_identical": true
+    },
+    {
+      "path": "mem_eff_pt/pt_scale/rope_layout.py",
+      "source": "experiment_snapshot/mem_eff_pt/pt_scale/rope_layout.py",
+      "source_sha256": "8b8b238d4108c1e8fe5dd007ed4ca61b24198e52554df100c0f900e7aa1318fe",
+      "release_sha256": "8b8b238d4108c1e8fe5dd007ed4ca61b24198e52554df100c0f900e7aa1318fe",
+      "byte_identical": true
+    },
+    {
+      "path": "configs/llama_60m.json",
+      "source": "llama_experiments/configs/llama_60m.json",
+      "source_sha256": "d44f6ec8606accf90474c985c31995846bede5b13eb7dfb64e78d15ab4715944",
+      "release_sha256": "d44f6ec8606accf90474c985c31995846bede5b13eb7dfb64e78d15ab4715944",
+      "byte_identical": true
+    },
+    {
+      "path": "configs/llama_130m.json",
+      "source": "llama_experiments/configs/llama_130m.json",
+      "source_sha256": "c3b2b2baf796b7f28c0a4e5f9bf0817088e8ce0dd28dc2c2b2f5df27979a8de5",
+      "release_sha256": "c3b2b2baf796b7f28c0a4e5f9bf0817088e8ce0dd28dc2c2b2f5df27979a8de5",
+      "byte_identical": true
+    },
+    {
+      "path": "configs/llama_350m.json",
+      "source": "llama_experiments/configs/llama_350m.json",
+      "source_sha256": "5252d431b95cb60f68b405bef96e63058d7f4d8f033eaf7b209f7a78aa207069",
+      "release_sha256": "5252d431b95cb60f68b405bef96e63058d7f4d8f033eaf7b209f7a78aa207069",
+      "byte_identical": true
+    },
+    {
+      "path": "configs/llama_1b.json",
+      "source": "llama_experiments/configs/llama_1b.json",
+      "source_sha256": "6a3f379835103f31e184825af748f59aa0542fa2850894603779df4ca235c6a7",
+      "release_sha256": "6a3f379835103f31e184825af748f59aa0542fa2850894603779df4ca235c6a7",
+      "byte_identical": true
+    }
+  ]
+}

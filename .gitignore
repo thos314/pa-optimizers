@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+outputs/
+checkpoints/
+wandb/
+data/
+.cache/
+*.log
+*.pt
+*.pth
+*.safetensors
+.env

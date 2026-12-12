@@ -1,0 +1,385 @@
+--- experiment_snapshot/torchrun_main_DDP.py
++++ release/torchrun_main_DDP.py
+@@ -35,8 +35,6 @@
+ import torch.nn as nn
+ import torch.utils.data
+ import torch.distributed as dist
+-from mem_eff_pt.qwen_pullback import capture as capture_pullback, apply as apply_pullback
+-from mem_eff_pt.fp32_master import MasterWeights
+ from safetensors.torch import load_file
+ 
+ import transformers
+@@ -820,168 +818,6 @@
+     return labels, input_token_count, target_token_count
+ 
+ 
+-class SpectralMonitor:
+-    def __init__(self, model, q_names, k_names, head_dim=128, log_interval=100):
+-        """
+-        初始化谱结构监听器
+-        
+-        Args:
+-            model: 你的模型
+-            q_names: 包含所有 Wq 参数名的集合 set()
+-            k_names: 包含所有 Wk 参数名的集合 set()
+-            head_dim: Attention 的 head_dim (用于 Reshape 以观察 Head 内部结构)
+-            log_interval: 每隔多少步记录一次
+-        """
+-        self.model = model
+-        self.q_names = q_names
+-        self.k_names = k_names
+-        self.head_dim = head_dim
+-        self.log_interval = log_interval
+-        
+-    def check_and_log(self, step):
+-        """
+-        在训练循环中调用此函数
+-        """
+-        if step % self.log_interval != 0:
+-            return
+-
+-        print(f"[SpectralMonitor] Computing SVD for step {step}...")
+-        
+-        # 准备一个字典来存图，方便一次性 log
+-        log_dict = {}
+-        
+-        # 遍历参数
+-        for name, param in self.model.named_parameters():
+-            if name not in self.q_names and name not in self.k_names:
+-                continue
+-            
+-            # 确定标签 (Q or K)
+-            tag = "Q" if name in self.q_names else "K"
+-            parts = name.split('.')
+-            # 1. 尝试找到层号 (通常是纯数字，如 '0', '12')
+-            # 使用 next() 找到第一个数字部分，通常就是 layer index
+-            layer_id = next((p for p in parts if p.isdigit()), None)
+-            # 2. 提取算子名 (倒数第二个，如 q_proj) 和 类型 (倒数第一个，如 weight)
+-            module_name = parts[-2]
+-            param_type = parts[-1]
+-            short_name = f"L{layer_id}_{module_name}_{param_type}"
+-            
+-            with torch.no_grad():
+-                # 获取权重数据并转为 float32 防止 SVD 溢出
+-                W = param.data.float() 
+-                
+-                # --- 关键步骤：Reshape ---
+-                # 原始 W 通常是 [d_out, d_in] = [num_heads * head_dim, hidden_dim]
+-                # 我们希望观察的是 preconditioner 作用的维度，即 head_dim
+-                d_out, d_in = W.shape
+-                
+-                if d_out % self.head_dim == 0:
+-                    num_heads = d_out // self.head_dim
+-                    # View: [num_heads, head_dim, hidden_dim]
+-                    # 我们关心的是 Head 内部的相关性，通常 ScaledGD 是利用 W W^T 或 W^T W
+-                    # 你的 ScaledGD 是利用 W^T W (Gram Matrix) 还是 W W^T?
+-                    # 之前的代码是: gram = W_pair @ W_pair.T -> [B, D, D] (D=head_dim)
+-                    # 这意味着你关心的是 head_dim 维度的谱结构
+-                    
+-                    W_view = W.view(num_heads, self.head_dim, d_in)
+-                    gram_matrix = torch.matmul(W_view, W_view.transpose(-1, -2))
+-                    # 计算奇异值 (Batch SVD)
+-                    # 输入: [num_heads, head_dim, d_in]
+-                    # svdvals 返回每个矩阵的奇异值，降序排列
+-                    # 结果: [num_heads, min(head_dim, d_in)] -> 通常是 head_dim
+-                    try:
+-                        singular_vals = torch.linalg.svdvals(gram_matrix) # [num_heads, head_dim]
+-                    except Exception as e:
+-                        print(f"SVD failed for {name}: {e}")
+-                        continue
+-                        
+-                    # 转化为特征值 (Eigenvalues of Gram Matrix) = SingularValues^2
+-                    #eigenvals = singular_vals.pow(2)
+-                    
+-                    # --- 可视化 ---
+-                    fig = self._plot_eigenvalues(singular_vals, f"{tag}: {short_name}")
+-                    
+-                    # 转为 Wandb Image
+-                    img = self._fig_to_image(fig)
+-                    log_dict[f"Spectra/{tag}/{short_name}"] = wandb.Image(img)
+-                    plt.close(fig) # 极其重要：关闭 figure 防止内存泄漏
+-
+-
+-                    avg_eigenvals = singular_vals.mean(dim=0) 
+-            
+-                    # 确保在 CPU 上以便取值
+-                    vals = avg_eigenvals.cpu()
+-                    
+-                    # --- 1. Top 3 特征值 (反映主成分/信号强度) ---
+-                    # lambda_0 > lambda_1 > lambda_2
+-                    log_dict[f"Spectra_Top3/{tag}/{short_name}_0_Max"] = vals[0].item()
+-                    if len(vals) > 1:
+-                        log_dict[f"Spectra_Top3/{tag}/{short_name}_1_2nd"] = vals[1].item()
+-                    if len(vals) > 2:
+-                        log_dict[f"Spectra_Top3/{tag}/{short_name}_2_3rd"] = vals[2].item()
+-                    
+-                    # --- 2. Bottom 3 特征值 (反映秩坍塌/病态程度) ---
+-                    # lambda_n < lambda_n-1 < lambda_n-2
+-                    # 注意 vals[-1] 是最小的
+-                    if len(vals) > 0:
+-                        log_dict[f"Spectra_Bot3/{tag}/{short_name}_0_Min"] = vals[-1].item()
+-                    if len(vals) > 1:
+-                        log_dict[f"Spectra_Bot3/{tag}/{short_name}_1_2ndMin"] = vals[-2].item()
+-                    if len(vals) > 2:
+-                        log_dict[f"Spectra_Bot3/{tag}/{short_name}_2_3rdMin"] = vals[-3].item()
+-                    if vals[-1].item() > 1e-9:
+-                        cond_num = vals[0].item() / vals[-1].item()
+-                        log_dict[f"Spectra_Stats/{tag}/{short_name}_CondNum"] = cond_num
+-
+-        # 上传到 Wandb
+-        if log_dict:
+-            log_dict["update_step"] = step
+-            # The main training payload commits this same optimizer update.
+-            # Keeping this call open prevents a second W&B history row.
+-            wandb.log(log_dict, step=step, commit=False)
+-            print(f"[SpectralMonitor] Logged {len(log_dict)} spectral plots.")
+-
+-    def _plot_eigenvalues(self, eigenvals, title):
+-        """
+-        绘制特征值分布图 (Scree Plot)
+-        eigenvals: [num_heads, rank]
+-        """
+-        # 为了图表清晰，我们画出：
+-        # 1. 平均特征值分布 (Mean Curve)
+-        # 2. 最大/最小特征值区间 (填充)
+-        
+-        # 转移到 CPU
+-        evals_np = eigenvals.cpu().numpy() # [num_heads, rank]
+-        
+-        mean_evals = evals_np.mean(axis=0)
+-        max_evals = evals_np.max(axis=0)
+-        min_evals = evals_np.min(axis=0)
+-        x = range(len(mean_evals))
+-
+-        fig, ax = plt.subplots(figsize=(6, 4))
+-        
+-        # 绘制平均线
+-        ax.plot(x, mean_evals, label='Mean Eigenval', color='blue', linewidth=1.5)
+-        
+-        # 绘制范围阴影 (展示不同 Head 之间的差异)
+-        ax.fill_between(x, min_evals, max_evals, color='blue', alpha=0.2, label='Head Range')
+-        
+-        ax.set_title(title, fontsize=10)
+-        ax.set_xlabel('Rank Index')
+-        ax.set_ylabel('Eigenvalue (Log Scale)')
+-        ax.set_yscale('log') # 关键：使用对数坐标
+-        ax.grid(True, which="both", ls="-", alpha=0.2)
+-        ax.legend()
+-        
+-        return fig
+-
+-    def _fig_to_image(self, fig):
+-        """将 Matplotlib Figure 转换为 PIL Image"""
+-        buf = io.BytesIO()
+-        fig.savefig(buf, format='png', bbox_inches='tight', dpi=100)
+-        buf.seek(0)
+-        img = Image.open(buf)
+-        return img
+ 
+ 
+ class SyntheticTokenDataset(torch.utils.data.IterableDataset):
+@@ -2817,35 +2653,9 @@
+ 
+     # build optimizer
+     optimizer = build_optimizer(model, trainable_params, args)
+-    master_weights = MasterWeights(model, optimizer) if args.fp32_master else None
+     if hasattr(optimizer, "pa_log_stats"):
+         optimizer.pa_log_stats = False
+         optimizer.pa_log_stats_samples = args.pa_log_stats_samples
+-    if args.tag:
+-        num_layers = model.config.num_hidden_layers
+-        named_params = dict(model.named_parameters())
+-        q_names_collected = set()
+-        k_names_collected = set()
+-        
+-        for i in range(num_layers):
+-            # 注意：这里需要根据你实际的模型变量名修改前缀
+-            # 如果使用了 DDP 或 LoRA，名字可能会变，请务必打印 model 结构确认
+-            prefix = f"model.layers.{i}.self_attn"
+-            q_name = f"{prefix}.q_proj.weight"
+-            k_name = f"{prefix}.k_proj.weight"
+-            if q_name in named_params and k_name in named_params:
+-                q_param = named_params[q_name]
+-                k_param = named_params[k_name]
+-                if q_param.requires_grad and k_param.requires_grad:
+-                    q_names_collected.add(q_name)
+-                    k_names_collected.add(k_name)
+-        monitor = SpectralMonitor(
+-            model, 
+-            q_names_collected, 
+-            k_names_collected, 
+-            head_dim=model_rope_layout.head_dim,
+-            log_interval=500  # 每 100 步记录一次
+-        )
+     layer_wise_flag = True if "per_layer" in args.optimizer.lower() else False
+     if layer_wise_flag:
+         if not isinstance(optimizer, dict):
+@@ -3332,14 +3142,7 @@
+             )
+             if hasattr(optimizer, "pa_log_stats"):
+                 optimizer.pa_log_stats = should_log_pa_stats
+-            if master_weights is not None:
+-                master_weights.prepare()
+-            pullback_model = master_weights if master_weights is not None else model
+-            pullback_state = capture_pullback(pullback_model, optimizer, args, update_step)
+             optimizer.step()
+-            pullback_stats = apply_pullback(pullback_model, args, pullback_state)
+-            if master_weights is not None:
+-                master_weights.commit()
+             if should_log_pa_stats:
+                 optimizer_stats = optimizer.get_position_aware_stats()
+                 pa_wandb_stats = build_pa_wandb_stats(optimizer_stats)
+@@ -3349,19 +3152,12 @@
+             if should_log_rope_radius_stats:
+                 pa_wandb_stats.update(build_rope_radius_wandb_stats(model, args))
+             pa_wandb_stats.update(metric_stats)
+-            pa_wandb_stats.update(pullback_stats)
+             scheduler.step()
+             optimizer.zero_grad()
+-            if master_weights is not None:
+-                model.zero_grad(set_to_none=True)
+             
+         update_step += 1
+         update_time = time.time() - update_time
+ 
+-        if args.tag and global_rank == 0:
+-            # Monitor post-update weights once per optimizer update. Its W&B
+-            # payload is committed together with the main log below.
+-            monitor.check_and_log(update_step)
+ 
+         # save checkpoint by save_every
+         if (
+--- experiment_snapshot/mem_eff_pt/utils/args.py
++++ release/mem_eff_pt/utils/args.py
+@@ -50,11 +50,6 @@
+ 
+ def parse_args(args):
+     parser = argparse.ArgumentParser()
+-    parser.add_argument("--pullback", action="store_true")
+-    parser.add_argument("--fp32_master", action="store_true")
+-    parser.add_argument("--pullback_gamma", type=float, default=0.015)
+-    parser.add_argument("--pullback_start_step", type=int, default=2000)
+-    parser.add_argument("--pullback_rise_steps", type=int, default=1000)
+     parser.add_argument("--allow_partial_c4_train", action="store_true")
+ 
+     
+@@ -470,7 +465,7 @@
+     parser.add_argument("--gradient_accumulation", type=int, default=None)
+     parser.add_argument("--total_batch_size", type=int, default=None)
+     parser.add_argument("--max_length", type=int, default=256)
+-    parser.add_argument("--optimizer", default="AdamW")
++    parser.add_argument("--optimizer", default="adamw", choices=["adamw", "pa_adamw", "muon", "pa_muon"])
+     parser.add_argument("--lr", type=float, default=1e-4)
+     parser.add_argument(
+         "--pa_muon_matrix_lr",
+@@ -664,28 +659,11 @@
+     parser.add_argument("--name", type=str, default="test")
+     parser.add_argument("--grad_clipping", type=float, default=0.0)
+     # beta1 for sgd
+-    parser.add_argument("--beta1", type=float, default=0.0)
+     # disable ddp, single_gpu
+     parser.add_argument("--single_gpu", default=False, action="store_true")
+ 
+-    parser.add_argument("--damping", default=False, action="store_true")
+-    parser.add_argument("--rms_normalization", type=str, default="muon_norm")
+-    parser.add_argument("--others_opt", type=str, default="adamw")
+-    parser.add_argument("--high_rank_lr", type=float, default=6e-4)
+-    parser.add_argument("--high_rank_weight_decay", type=float, default=0.0)
+-    parser.add_argument("--adamw_weight_decay", type=float, default=0.0)
+-    parser.add_argument("--rank", type=int, default=16)
+-    parser.add_argument("--svd_interval", type=int, default=200)
+-    parser.add_argument("--precond_eps", type=float, default=1e-5)
+-    parser.add_argument("--muon_lr", type=float, default=1e-3)
+-    parser.add_argument("--muon_momentum", type=float, default=0.95)
+-    parser.add_argument("--beta3", type=float, default=0.9)
+-    parser.add_argument("--reset", type=float, default=200)
+-    parser.add_argument("--tag", default=False, action="store_true")
+-    parser.add_argument("--fast_ratio", type=float, default=0.0)
+-    parser.add_argument("--fast_beta1_scale", type=float, default=1.0)
+-    parser.add_argument(
+-        "--distributed_type", type=str, default="ddp", choices=["fsdp", "ddp"]
++    parser.add_argument(
++        "--distributed_type", type=str, default="ddp", choices=["ddp"]
+     )
+ 
+     args = parser.parse_args(args)
+--- experiment_snapshot/mem_eff_pt/utils/train_utils.py
++++ release/mem_eff_pt/utils/train_utils.py
+@@ -578,62 +578,12 @@
+ 
+ 
+ def build_optimizer(model, trainable_params, args):   
+-    if args.optimizer.lower() == "adam":
+-        optimizer = torch.optim.Adam(
+-            trainable_params, lr=args.lr, weight_decay=args.weight_decay
+-        )
+             
+-    elif args.optimizer.lower() == "adamw":
++    if args.optimizer.lower() == "adamw":
+         optimizer = torch.optim.AdamW(
+             trainable_params, lr=args.lr, betas=(args.adam_beta_1, args.adam_beta_2), weight_decay=args.weight_decay
+         )
+ 
+-    elif args.optimizer.lower() in {"position_adam", "pa_adam", "position_aware_adam"}:
+-        _log_position_aware_mode(args)
+-        param_groups = build_position_aware_param_groups(
+-            model,
+-            rope_base=args.pa_rope_base,
+-            rope_pairing=args.pa_rope_pairing,
+-            pa_apply_to=getattr(args, "pa_apply_to", "qk"),
+-            lambda_map=args.pa_lambda_map,
+-            lambda_min=args.pa_lambda_min,
+-            lambda_max=args.pa_lambda_max,
+-            theta_clip=args.pa_theta_clip,
+-            scale_clip=args.pa_scale_clip,
+-            radius_eps=args.pa_radius_eps,
+-            pa_update_mode=args.pa_update_mode,
+-            pa_tau_ratio=args.pa_tau_ratio,
+-            pa_frequency_objective=args.pa_frequency_objective,
+-            pa_frequency_strength=args.pa_frequency_strength,
+-            pa_tangent_multiplier_high=args.pa_tangent_multiplier_high,
+-            pa_tangent_multiplier_low=args.pa_tangent_multiplier_low,
+-            pa_score_metric=getattr(args, "pa_score_metric", False),
+-            pa_lambda_metric=getattr(args, "pa_lambda_metric", False),
+-            **_position_aware_kwargs(args),
+-        )
+-        optimizer = PositionAwareAdam(
+-            param_groups,
+-            lr=args.lr,
+-            betas=(args.adam_beta_1, args.adam_beta_2),
+-            weight_decay=args.weight_decay,
+-            rope_base=args.pa_rope_base,
+-            rope_pairing=args.pa_rope_pairing,
+-            lambda_map=args.pa_lambda_map,
+-            lambda_min=args.pa_lambda_min,
+-            lambda_max=args.pa_lambda_max,
+-            theta_clip=args.pa_theta_clip,
+-            scale_clip=args.pa_scale_clip,
+-            radius_eps=args.pa_radius_eps,
+-            pa_update_mode=args.pa_update_mode,
+-            pa_tau_ratio=args.pa_tau_ratio,
+-            frequency_objective=args.pa_frequency_objective,
+-            frequency_strength=args.pa_frequency_strength,
+-            tangent_multiplier_high=args.pa_tangent_multiplier_high,
+-            tangent_multiplier_low=args.pa_tangent_multiplier_low,
+-            pa_score_metric=getattr(args, "pa_score_metric", False),
+-            pa_lambda_metric=getattr(args, "pa_lambda_metric", False),
+-            **_position_aware_kwargs(args),
+-        )
+ 
+     elif args.optimizer.lower() in {"position_adamw", "pa_adamw", "position_aware_adamw"}:
+         _log_position_aware_mode(args)
+@@ -750,13 +700,6 @@
+                 f"{args.pa_muon_ns_compute_dtype}"
+             )
+         
+-    elif args.optimizer.lower() == "sgd":
+-        optimizer = torch.optim.SGD(
+-            trainable_params,
+-            lr=args.lr,
+-            weight_decay=args.weight_decay,
+-            momentum=args.beta1,
+-        ) 
+    
+         
+     elif args.optimizer.lower() == "muon":

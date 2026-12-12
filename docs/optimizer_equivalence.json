@@ -1,0 +1,19 @@
+{
+  "cases": [
+    "bfloat16/adamw/position_energy_lf_raw",
+    "bfloat16/muon/position_energy_lf_raw",
+    "bfloat16/pa_adamw/log_clip",
+    "bfloat16/pa_adamw/position_energy_lf_raw",
+    "bfloat16/pa_muon/log_clip",
+    "bfloat16/pa_muon/position_energy_lf_raw",
+    "float32/adamw/position_energy_lf_raw",
+    "float32/muon/position_energy_lf_raw",
+    "float32/pa_adamw/log_clip",
+    "float32/pa_adamw/position_energy_lf_raw",
+    "float32/pa_muon/log_clip",
+    "float32/pa_muon/position_energy_lf_raw"
+  ],
+  "steps_per_case": 5,
+  "compared_parameter_tensors": 720,
+  "all_parameters_bitwise_equal": true
+}

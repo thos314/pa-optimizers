@@ -1,0 +1,62 @@
+{
+  "date_utc": "2026-12-01",
+  "status": "cpu_validated_release_candidate",
+  "environment": {
+    "name": "LW-OPT",
+    "torch": "2.8.0",
+    "transformers": "4.55.4",
+    "datasets": "3.6.0",
+    "numpy": "1.26.4"
+  },
+  "source_preservation": {
+    "copied_files": 27,
+    "byte_identical_files": 24,
+    "all_optimizer_modules_byte_identical": true,
+    "modified_files": [
+      "torchrun_main_DDP.py",
+      "mem_eff_pt/utils/args.py",
+      "mem_eff_pt/utils/train_utils.py"
+    ],
+    "original_source_files_audited": {
+      "experiment_snapshot": 35,
+      "llama_experiments": 263
+    },
+    "original_source_files_unchanged": true
+  },
+  "checks": {
+    "python_syntax_files": 28,
+    "shell_syntax_files": 5,
+    "trainer_help_import": "passed",
+    "c4_snapshot_help": "passed",
+    "unittest_cases_passed": 8,
+    "launcher_model_optimizer_combinations": 16,
+    "source_vs_release": {
+      "cases": 12,
+      "dtypes": ["float32", "bfloat16"],
+      "pa_maps": ["position_energy_lf_raw", "log_clip"],
+      "steps_per_case": 5,
+      "compared_parameter_tensors": 720,
+      "all_parameters_bitwise_equal": true,
+      "report": "optimizer_equivalence.json"
+    },
+    "distributed_cpu": {
+      "backend": "gloo",
+      "world_size": 2,
+      "tiny_model_layers": 2,
+      "optimizers": ["muon", "pa_muon"],
+      "synchronized_steps": 4,
+      "rank_local_optimizer_state_roundtrip": "passed",
+      "all_replicas_and_restored_parameters_bitwise_equal": true,
+      "initial_probe_limitation": "The one-layer local Muon probe hit Gloo's unequal-shape all_gather restriction. The test uses two identical layers; no optimizer code was changed."
+    }
+  },
+  "not_validated": [
+    "Clean installation in a newly created environment",
+    "Full-size GPU training or NCCL collectives",
+    "GPU peak memory or throughput",
+    "Real C4 training and exact historical data order",
+    "Numerical reproduction of every archived paper curve",
+    "Full training continuation after changing distributed world size"
+  ],
+  "inherited_warning": "The preserved local LLaMA class emits the Transformers GenerationMixin warning. Forward/backward tests pass; generation was not rewritten or certified."
+}
